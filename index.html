@@ -13,12 +13,14 @@ main{max-width:420px;margin:0 auto;padding:40px 20px}
 h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
 p{color:var(--mu);margin:0 0 20px}
 .card{background:linear-gradient(135deg,#2e0f18,#140a10 55%,#08080c);border:2px solid rgba(255,31,53,.8);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(255,31,53,.2);text-align:center}
+.spin{width:44px;height:44px;margin:6px auto 14px;border:4px solid rgba(255,31,53,.25);border-top-color:var(--rd);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 button{width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(#ff6678,#e0162d 55%,#a80d1e);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #5e0510;transition:transform .08s,box-shadow .08s}
 button:active{transform:translateY(3px);box-shadow:0 1px 0 #5e0510}
 button:focus-visible{outline:2px solid var(--rd2);outline-offset:2px}
-.msg{color:var(--rd2);font-size:15px;margin:0}
+.msg{color:var(--rd2);font-size:15px;margin:0 0 14px}
 .ok{color:var(--ok);font-weight:700;margin-bottom:6px}
-.code{font:700 30px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;margin:10px 0 16px;padding:14px 8px;background:#000;border:1px dashed var(--rd);border-radius:12px;user-select:all;word-break:break-all;text-shadow:0 0 14px rgba(255,31,53,.7)}
+.code{font:700 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;margin:10px 0 16px;padding:14px 8px;background:#000;border:1px dashed var(--rd);border-radius:12px;user-select:all;text-shadow:0 0 14px rgba(255,31,53,.7)}
 .hide{display:none}
 small{color:var(--mu);display:block;margin-top:14px}
 </style>
@@ -26,51 +28,73 @@ small{color:var(--mu);display:block;margin-top:14px}
 <body>
 <main>
   <h1>Mr.mướp</h1>
-  <p id="sub">Không cần đăng nhập. Chỉ cần nhập mã bên dưới vào app.</p>
+  <p id="sub">Đang lấy mã xác minh 8 ký tự…</p>
   <div class="card">
-    <div id="err" class="hide"><div class="msg" id="em" role="alert"></div></div>
+    <div id="load"><div class="spin"></div><div>Vui lòng đợi…</div></div>
+    <div id="err" class="hide"><div class="msg" id="em" role="alert"></div><button id="retry">Thử lại</button></div>
     <div id="done" class="hide">
       <div class="ok">Vượt link thành công ✔</div>
       <div>Mã xác minh của bạn</div>
       <div class="code" id="code"></div>
       <button id="cp">Sao chép mã</button>
-      <small>Mở lại app Mr.mướp, nhập mã này vào ô “Nhập mã xác minh” để hoàn tất.</small>
+      <small>Mở lại app Mr.mướp, dán mã 8 ký tự này vào ô “Nhập mã xác minh” để hoàn tất.</small>
     </div>
   </div>
 </main>
 <script>
-var params = new URLSearchParams(location.search);
-var key = params.get('p') || params.get('key') || params.get('code') || '';
+var API = 'https://script.google.com/macros/s/AKfycbyCsbHb0aIxQko3e5AhkR1MTe35X8hUB0qEaI6Juv14uriRYDep3UWTWxzaqYrn8AKU/exec';
+var pid = new URLSearchParams(location.search).get('p') || '';
 var $ = function (i) { return document.getElementById(i); };
+function show(id) { ['load', 'err', 'done'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); }
+
+function call(body) {
+  return fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)})
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Lỗi không xác định'); return j; });
+}
 
 function copy(t, btn) {
   var ok = function () { if (btn) btn.textContent = 'Đã sao chép ✔'; };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(t).then(ok, function () { fallback(t, ok); });
-  } else {
-    fallback(t, ok);
-  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { fallback(t, ok); });
+  else fallback(t, ok);
 }
-
 function fallback(t, ok) {
-  var a = document.createElement('textarea');
-  a.value = t;
-  document.body.appendChild(a);
-  a.select();
+  var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
   try { document.execCommand('copy'); ok(); } catch (e) {}
   document.body.removeChild(a);
 }
 
-if (!key) {
-  $('sub').textContent = 'Không tìm thấy mã.';
-  $('em').textContent = 'Hãy bấm BẮT ĐẦU VƯỢT LINK trong app Mr.mướp để lấy link mới.';
-  $('err').classList.remove('hide');
-} else {
-  $('code').textContent = key;
-  $('done').classList.remove('hide');
-  try { copy(key, $('cp')); } catch (e) {}
-  $('cp').onclick = function () { copy(key, this); };
+function run() {
+  if (!pid) {
+    $('sub').textContent = 'Link không hợp lệ.';
+    $('em').textContent = 'Hãy bấm BẮT ĐẦU VƯỢT LINK trong app Mr.mướp để lấy link mới.';
+    $('retry').classList.add('hide');
+    show('err');
+    return;
+  }
+  show('load');
+  $('sub').textContent = 'Đang lấy mã xác minh…';
+  call({action: 'mm_verify', pid: pid})
+    .then(function (r) {
+      $('sub').textContent = 'Không cần đăng nhập. Nhập mã bên dưới vào app.';
+      $('code').textContent = r.code;
+      show('done');
+      try { copy(r.code, $('cp')); } catch (e) {}
+      $('cp').onclick = function () { copy(r.code, this); };
+    })
+    .catch(function (e) {
+      $('sub').textContent = 'Chưa lấy được mã';
+      var msg = e.message || '';
+      if (msg === 'Failed to fetch') msg = 'Mất kết nối máy chủ, kiểm tra mạng rồi thử lại.';
+      else if (msg.indexOf('Phiên đăng nhập') >= 0 || msg.indexOf('Hành động không hợp lệ') >= 0) {
+        msg = 'Apps Script chưa cập nhật bản V2 (thiếu lệnh mm_verify). Hãy Deploy lại file server/Code.gs với Phiên bản mới!';
+      }
+      $('em').textContent = msg;
+      show('err');
+    });
 }
+$('retry').onclick = run;
+run();
 </script>
 </body>
 </html>
