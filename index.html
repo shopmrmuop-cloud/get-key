@@ -28,7 +28,7 @@ small{color:var(--mu);display:block;margin-top:14px}
 <body>
 <main>
   <h1>Mr.mướp</h1>
-  <p id="sub">Đang lấy mã xác minh 8 ký tự…</p>
+  <p id="sub">Đang xác minh lượt vượt link…</p>
   <div class="card">
     <div id="load"><div class="spin"></div><div>Vui lòng đợi…</div></div>
     <div id="err" class="hide"><div class="msg" id="em" role="alert"></div><button id="retry">Thử lại</button></div>
@@ -37,12 +37,13 @@ small{color:var(--mu);display:block;margin-top:14px}
       <div>Mã xác minh của bạn</div>
       <div class="code" id="code"></div>
       <button id="cp">Sao chép mã</button>
-      <small>Mở lại app Mr.mướp, dán mã 8 ký tự này vào ô “Nhập mã xác minh” để hoàn tất.</small>
+      <small>Mở lại app Mr.mướp, nhập mã này vào ô “Nhập mã xác minh” để máy chủ tính lượt. Mã chỉ dùng được trong tài khoản đã bấm vượt link.</small>
     </div>
   </div>
 </main>
 <script>
-var API = 'https://script.google.com/macros/s/AKfycbyCsbHb0aIxQko3e5AhkR1MTe35X8hUB0qEaI6Juv14uriRYDep3UWTWxzaqYrn8AKU/exec';
+// Phải là URL Web App Apps Script GIỐNG HỆT hằng URL trong Api.java của app
+var API = 'https://script.google.com/macros/s/AKfycbxKXE3cVGhKzG8Sig_BExlfw7TdvwmR4OneCWRvhdRM2wXHEnFCtv9WI433Drogguk9/exec';
 var pid = new URLSearchParams(location.search).get('p') || '';
 var $ = function (i) { return document.getElementById(i); };
 function show(id) { ['load', 'err', 'done'].forEach(function (x) { $(x).classList.toggle('hide', x !== id); }); }
@@ -65,31 +66,21 @@ function fallback(t, ok) {
 }
 
 function run() {
-  if (!pid) {
-    $('sub').textContent = 'Link không hợp lệ.';
-    $('em').textContent = 'Hãy bấm BẮT ĐẦU VƯỢT LINK trong app Mr.mướp để lấy link mới.';
-    $('retry').classList.add('hide');
-    show('err');
-    return;
-  }
-  show('load');
-  $('sub').textContent = 'Đang lấy mã xác minh…';
+  if (!pid) { $('sub').textContent = 'Link không hợp lệ.'; $('em').textContent = 'Hãy bấm BẮT ĐẦU VƯỢT LINK trong app Mr.mướp để lấy link vượt mới.'; $('retry').classList.add('hide'); show('err'); return; }
+  show('load'); $('sub').textContent = 'Đang xác minh lượt vượt link…';
   call({action: 'mm_verify', pid: pid})
     .then(function (r) {
-      $('sub').textContent = 'Không cần đăng nhập. Nhập mã bên dưới vào app.';
-      $('code').textContent = r.code;
-      show('done');
-      try { copy(r.code, $('cp')); } catch (e) {}
+      $('sub').textContent = 'Không cần đăng nhập. Chỉ cần nhập mã bên dưới vào app.';
+      $('code').textContent = r.code; show('done');
+      try { copy(r.code, $('cp')); } catch (e) {}   // tự sao chép sẵn, app sẽ tự dán khi bạn quay lại
       $('cp').onclick = function () { copy(r.code, this); };
     })
     .catch(function (e) {
-      $('sub').textContent = 'Chưa lấy được mã';
-      var msg = e.message || '';
-      if (msg === 'Failed to fetch') msg = 'Mất kết nối máy chủ, kiểm tra mạng rồi thử lại.';
-      else if (msg.indexOf('Phiên đăng nhập') >= 0 || msg.indexOf('Hành động không hợp lệ') >= 0) {
-        msg = 'Apps Script chưa cập nhật bản V2 (thiếu lệnh mm_verify). Hãy Deploy lại file server/Code.gs với Phiên bản mới!';
-      }
-      $('em').textContent = msg;
+      $('sub').textContent = 'Chưa xác minh được';
+      var m = e.message;
+      if (m === 'Failed to fetch') m = 'Mất kết nối máy chủ, kiểm tra mạng rồi thử lại.';
+      else if (/Phiên đăng nhập|Hành động không hợp lệ/.test(m)) m = 'Máy chủ đang chạy BẢN CŨ (chưa cập nhật Code.gs hoặc chưa Deploy "New version"). Mở link /exec của máy chủ: phải thấy chữ V3. Mã máy chủ trang này đang gọi: …' + API.slice(-14, -5);
+      $('em').textContent = m;
       show('err');
     });
 }
